@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JARVIS Mobile V1 — Energia Armonizzata</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020913;color:#9cddf5;font:12px 'Segoe UI',sans-serif}canvas{display:block}#hud{position:absolute;inset:0;pointer-events:none;z-index:2}#hud:before{content:'';position:absolute;inset:15px;border:1px solid rgba(47,158,215,.12);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}.brand{position:absolute;left:34px;top:27px;font-size:17px;letter-spacing:4px;color:#b8efff;text-shadow:0 0 16px #1886b5}.sub{font-size:9px;letter-spacing:2.4px;color:#628da9;margin-top:8px}.panel{position:absolute;top:28%;left:34px;width:185px;border-left:1px solid #226d91;padding-left:13px;color:#80bdd4;font-size:10px;letter-spacing:1.6px}.panel div{padding:9px 0;border-bottom:1px solid rgba(72,174,217,.16)}.panel b{color:#55dbfa;font-weight:500}.right{position:absolute;right:36px;top:25%;width:174px;text-align:right;font-size:10px;letter-spacing:1.5px;color:#77a5c1}.right div{padding:12px 0;border-bottom:1px solid rgba(72,174,217,.17)}.right b{color:#8ce5ff;font-weight:500}.footer{position:absolute;bottom:25px;left:0;right:0;text-align:center;letter-spacing:3.3px;font-size:10px;color:#6d9bb5}.meter{position:absolute;right:38px;top:37px;display:flex;align-items:center;justify-content:flex-end;gap:3px;height:24px}.meter i{width:3px;height:4px;background:#42dcff;box-shadow:0 0 8px #2cbbff;border-radius:2px}.corner{position:absolute;width:55px;height:55px;border-color:#1c7194;border-style:solid;opacity:.7}.tl{left:16px;top:16px;border-width:2px 0 0 2px}.tr{right:16px;top:16px;border-width:2px 2px 0 0}.bl{left:16px;bottom:16px;border-width:0 0 2px 2px}.br{right:16px;bottom:16px;border-width:0 2px 2px 0}@media(max-width:850px){.panel,.right{display:none}.brand{font-size:13px;left:25px}.footer{font-size:8px}}
+
+@media(max-width:850px){.brand{top:calc(22px + env(safe-area-inset-top));left:24px;font-size:12px;letter-spacing:2px}.brand .sub{font-size:8px;letter-spacing:1px}.meter{top:calc(77px + env(safe-area-inset-top));right:24px}.footer{bottom:calc(84px + env(safe-area-inset-bottom));font-size:8px;letter-spacing:1px;padding:0 12px}.corner{width:26px;height:26px}}
+#micControl{position:absolute;z-index:5;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:1px solid #45cfff;border-radius:28px;padding:12px 22px;background:rgba(5,23,48,.94);color:#c6f5ff;box-shadow:0 0 16px #1675ad66;font:600 13px 'Segoe UI',sans-serif;white-space:nowrap;touch-action:manipulation}#micControl:active{background:#124a70}#micStatus{position:absolute;z-index:4;bottom:calc(67px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#8ab9d1;font-size:11px;pointer-events:none;padding:0 15px}
+</style><meta name="theme-color" content="#020913"><link rel="manifest" href="./manifest.webmanifest"></head><body><div id="hud"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="brand">J.A.R.V.I.S. / COGNITIVE CORE<div class="sub">MOBILE V1 · BASE V24.9 — ENERGIA ARMONIZZATA</div></div><div class="panel"><div><b>01</b> &nbsp; ASCOLTO</div><div><b>02</b> &nbsp; ANALISI</div><div><b>03</b> &nbsp; ELABORAZIONE</div><div><b>04</b> &nbsp; RISPOSTA</div></div><div class="right"><div>RETE NEURALE <b>ATTIVA</b></div><div>MEMBRANE <b>DINAMICHE</b></div><div>INGRESSO AUDIO <b id="level">0%</b></div><div>STATO <b id="state">LATENTE</b></div><div>GRAVI <b id="low">0%</b></div><div>MEDI <b id="mid">0%</b></div><div>ACUTI <b id="high">0%</b></div></div><div class="meter" id="meter"></div><div class="footer" id="footer">SISTEMA NEURALE — ATTIVITÀ DINAMICA</div></div><div id="micStatus">Tocca il pulsante per attivare il microfono</div><button id="micControl" type="button">🎙 ATTIVA ASCOLTO</button>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+window.jarvisAudioLevel=Number(window.jarvisAudioLevel)||0;
+window.jarvisAudioBands=window.jarvisAudioBands||{bassi:0,medi:0,alti:0};
+try {
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x020913);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,80);camera.position.set(0,0,innerWidth<700?14.0:10.4);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.5;document.body.appendChild(renderer.domElement);
+const root=new THREE.Group();scene.add(root);scene.add(new THREE.AmbientLight(0x31668a,1.5));const light=new THREE.PointLight(0x64dfff,95,16);light.position.set(-2,3,5);scene.add(light);const light2=new THREE.PointLight(0x7a59ff,55,14);light2.position.set(3,-2,2);scene.add(light2);
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function glowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,1,64,64,64);g.addColorStop(0,'rgba(235,252,255,1)');g.addColorStop(.12,'rgba(67,220,255,.8)');g.addColorStop(.36,'rgba(23,115,255,.25)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
+const glowMap=glowTexture();function sprite(color,size,opacity=1){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);return s}
+const processor=new THREE.Group();root.add(processor);
+// V17: spatially varying plasma. No solid white center or detached white beads.
+const coreUniforms={uTime:{value:0},uLow:{value:0},uMid:{value:0},uHigh:{value:0}};
+const coreVS=`uniform float uTime,uLow,uMid;varying vec3 vPos;varying vec3 vNormal;
+float swell(vec3 p){return sin(p.x*7.0+uTime*.43)*sin(p.y*6.4-uTime*.36)*sin(p.z*6.8+uTime*.31);}
+void main(){vPos=position;vNormal=normalize(normalMatrix*normal);float pressure=swell(position);float breathe=sin(uTime*1.35)*(.006+uLow*.011);vec3 p=position+normal*(.006*pressure+(.004+uLow*.013)*pressure+breathe);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
+const coreFS=`uniform float uTime,uLow,uMid,uHigh;varying vec3 vPos;varying vec3 vNormal;
+float lava(vec3 p){float x=sin(p.x*8.0+sin(p.y*5.2+uTime*.35)*.8+uTime*.34);float y=sin(p.y*7.2+sin(p.z*5.0-uTime*.28)*.8-uTime*.27);float z=sin(p.z*8.4+sin(p.x*4.8+uTime*.24)*.7+uTime*.20);return (x+y+z)/3.;}
+void main(){vec3 p=vPos;float n=lava(p);float n2=lava(p*1.65+vec3(1.7,.6,2.1));float heat=smoothstep(-.40,.63,n*.82+n2*.18);float slowPulse=.5+.5*sin(uTime*1.3);heat=clamp(heat+uLow*.20+slowPulse*.065,0.,1.);
+vec3 crust=vec3(.035,.025,.17);vec3 deep=vec3(.17,.045,.40);vec3 purple=vec3(.48,.12,.76);vec3 magenta=vec3(.86,.12,.57);vec3 cyan=vec3(.04,.57,.84);
+vec3 col=mix(crust,deep,smoothstep(.03,.38,heat));col=mix(col,purple,smoothstep(.30,.73,heat)*.83);col=mix(col,magenta,smoothstep(.57,.96,heat)*.68);float cyanPools=smoothstep(.34,.85,.5+.5*sin(p.x*5.1-p.z*4.3+uTime*.19+n2*1.3));col=mix(col,cyan,cyanPools*smoothstep(.48,.96,heat)*.34);
+float rim=pow(1.-abs(dot(normalize(vNormal),vec3(0.,0.,1.))),2.1);col*=.70+heat*.32+uLow*.24+slowPulse*.045;col+=vec3(.11,.14,.30)*rim*.70;gl_FragColor=vec4(col,1.);}`;
+const coreMat=new THREE.ShaderMaterial({vertexShader:coreVS,fragmentShader:coreFS,uniforms:coreUniforms});
+const core=new THREE.Mesh(new THREE.SphereGeometry(.43,128,96),coreMat);processor.add(core);
+// Colored aura stays behind the textured plasma sphere, never a white disc in front.
+const heart=sprite(0x9a42ff,1.23,.20);heart.position.z=-.16;processor.add(heart);
+const rings=[];function arcRing(radius,start,length,color,opacity,width,z){const pts=[];const count=Math.max(16,Math.round(length*90));for(let i=0;i<=count;i++){const a=start+length*i/count;pts.push(new THREE.Vector3(Math.cos(a)*radius,Math.sin(a)*radius,z))}const geo=new THREE.BufferGeometry().setFromPoints(pts);const mat=new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending});const line=new THREE.Line(geo,mat);processor.add(line);return {line,mat,width}}
+for(let layer=0;layer<12;layer++){const r=.49+layer*.095;const pieces=layer%3===0?9:6;for(let i=0;i<pieces;i++){const start=i*2*Math.PI/pieces+rand(-.08,.08);const length=(2*Math.PI/pieces)*rand(.36,.86);const col=layer%4===0?0x9b86ff:layer%3===0?0x7ddfff:0x2588ca;const p=arcRing(r,start,length,col,rand(.25,.78),.005,rand(-.1,.12));rings.push({...p,layer,speed:(layer%2?1:-1)*rand(.015,.085),phase:rand(0,6.28),base:p.mat.opacity})}}
+for(let i=0;i<24;i++){const a=i*Math.PI*2/24,r=1.35;const p=arcRing(r,a,.045,i%5===0?0xffac66:0x5bc7fa,.45,.005,0);rings.push({...p,layer:12,speed:0,phase:0,base:.45})}
+// V23 — Two coordinated energy circuits: 6 prominent arcs and 6 fine arcs.
+// A particle makes exactly ONE traversal during each arc's 10–15-second life.
+// The particle starts as the arc appears, and reaches the endpoint as it fades.
+// Palette coerente con le tonalità profonde blu/viola del plasma centrale.
+const coreBlue=new THREE.Color(0x2455d5),corePurple=new THREE.Color(0x9544eb);
+const energyPalette=[0x4b73e9,0x8052e5,0x5a63e9,0x9a4be9,0x3d6bdc,0x7950dd];
+const strongRings=rings.filter(r=>r.layer>=3 && r.layer<=11);
+const fineRings=rings.filter(r=>r.layer>=1 && r.layer<=11);
+const energyPools={strong:[],fine:[]};
+const energyActive={strong:[],fine:[]};
+function makeEnergy(r,index,kind){
+  const strong=kind==='strong';
+  const attr=r.line.geometry.getAttribute('position');
+  const points=[];
+  for(let i=0;i<attr.count;i++)points.push(new THREE.Vector3(attr.getX(i),attr.getY(i),attr.getZ(i)+(strong?.018:.012)));
+  const curve=new THREE.CatmullRomCurve3(points);
+  const segments=Math.max(40,points.length*2);
+  const color=new THREE.Color(energyPalette[(index+(strong?0:3))%energyPalette.length]);
+  const baseRadius=strong?.0105:.0036;
+  const geometry=new THREE.TubeGeometry(curve,segments,baseRadius,6,false);
+  const material=new THREE.MeshBasicMaterial({color:0x83cfff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+  const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;r.line.add(mesh);
+  // The halo is deliberately smaller on thin arcs, preserving the original ring width.
+  const glowGeometry=new THREE.TubeGeometry(curve,segments,strong?.023:.008,6,false);
+  const glowMaterial=new THREE.MeshBasicMaterial({color:0x367eff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+  const glow=new THREE.Mesh(glowGeometry,glowMaterial);glow.frustumCulled=false;r.line.add(glow);
+  const trailMaterial=new THREE.ShaderMaterial({
+    uniforms:{uHead:{value:0},uFade:{value:0},uColor:{value:color},uDir:{value:1}},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float uHead,uFade,uDir;uniform vec3 uColor;varying vec2 vUv;
+      void main(){float delta=(vUv.x-uHead)*uDir;
+      float peak=exp(-pow(delta/.050,2.));
+      float tail=exp(-pow(max(delta,0.)/.23,1.4))*step(0.,delta);
+      float alpha=uFade*(.92*peak+.36*tail);
+      gl_FragColor=vec4(uColor*1.35,alpha);}`,
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending
+  });
+  const trail=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,strong?.013:.005,6,false),trailMaterial);
+  trail.frustumCulled=false;r.line.add(trail);
+  const dot=sprite(0xffffff,strong?.095:.055,0);r.line.add(dot);
+  const dotCore=new THREE.Mesh(new THREE.SphereGeometry(strong?.014:.008,10,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  r.line.add(dotCore);
+  return {r,kind,strong,curve,material,glowMaterial,trailMaterial,dot,dotCore,color,active:false,start:0,duration:12,phase:rand(0,6.28)};
+}
+// All existing segments remain in place; only a subset carries an energy effect.
+for(let i=0;i<strongRings.length;i++)energyPools.strong.push(makeEnergy(strongRings[i],i,'strong'));
+// 24 candidates are sufficient for 6 fine arcs to alternate without clutter.
+const fineCandidates=[...fineRings].sort(()=>Math.random()-.5).slice(0,24);
+for(let i=0;i<fineCandidates.length;i++)energyPools.fine.push(makeEnergy(fineCandidates[i],i,'fine'));
+function startEnergy(e,t){e.active=true;e.start=t;e.duration=10+rand(0,5);}
+function pickEnergy(kind,t){
+  const other=kind==='strong'?'fine':'strong';
+  const occupied=new Set([...energyActive[kind],...energyActive[other]].filter(e=>e.active).map(e=>e.r));
+  const activeLayers=new Set(energyActive[kind].filter(e=>e.active).map(e=>e.r.layer));
+  let choices=energyPools[kind].filter(e=>!e.active&&!occupied.has(e.r)&&!activeLayers.has(e.r.layer));
+  if(!choices.length)choices=energyPools[kind].filter(e=>!e.active&&!occupied.has(e.r));
+  if(!choices.length)return null;
+  return choices[Math.floor(Math.random()*choices.length)];
+}
+for(const kind of ['strong','fine']){
+  for(let i=0;i<6;i++){
+    const e=pickEnergy(kind,0);
+    if(e){startEnergy(e,-rand(0,2.0));energyActive[kind].push(e);}
+  }
+}
+function updateEnergized(t,dt,visualLow){
+  for(const kind of ['strong','fine']){
+    const active=energyActive[kind];
+    for(let i=0;i<active.length;i++){
+      const e=active[i];
+      if(!e)continue;
+      const progress=clamp((t-e.start)/e.duration,0,1);
+      // A single, slow pass: no looping or teleporting before the segment switches off.
+      const envelope=Math.min(1,progress/.12,(1-progress)/.14);
+      const visibility=Math.max(0,envelope);
+      const shimmer=.86+.14*Math.sin(t*1.55+e.phase);
+      const intensity=visibility*shimmer*(.85+visualLow*.12);
+      // Oscillazione condivisa con il nucleo: variazione lenta e continua.
+      const corePhase=.5+.5*Math.sin(t*.34+e.phase*.20+visualLow*.65);
+      const linkedColor=coreBlue.clone().lerp(corePurple,clamp(corePhase,0,1));
+      linkedColor.lerp(e.color,.16); // lieve identità individuale, senza colori estranei
+      e.material.color.copy(linkedColor);
+      e.glowMaterial.color.copy(linkedColor);
+      e.trailMaterial.uniforms.uColor.value.copy(linkedColor);
+      e.dotCore.material.color.copy(linkedColor);
+      e.material.opacity=Math.min(e.strong?.65:.28,intensity*(e.strong?.67:.30));
+      e.glowMaterial.opacity=Math.min(e.strong?.20:.09,intensity*(e.strong?.19:.09));
+      const direction=e.r.speed>=0?1:-1;
+      const head=direction>0?progress:1-progress;
+      e.trailMaterial.uniforms.uHead.value=head;
+      e.trailMaterial.uniforms.uDir.value=direction;
+      e.trailMaterial.uniforms.uFade.value=visibility*(e.strong?.88:.57)*(1+visualLow*.10);
+      const pos=e.curve.getPoint(head);
+      e.dot.position.copy(pos);e.dotCore.position.copy(pos);
+      e.dot.material.color.copy(linkedColor);
+      e.dot.material.opacity=visibility*(e.strong?.86:.68);
+      e.dot.scale.setScalar((e.strong?.095:.055)*(1+visualLow*.25));
+      e.dotCore.material.opacity=visibility*(e.strong?.95:.70);
+      if(progress>=1){
+        e.active=false;
+        e.material.opacity=0;e.glowMaterial.opacity=0;
+        e.trailMaterial.uniforms.uFade.value=0;e.dot.material.opacity=0;e.dotCore.material.opacity=0;
+        active.splice(i,1);i--;
+        const replacement=pickEnergy(kind,t);
+        if(replacement){startEnergy(replacement,t);active.push(replacement);}
+      }
+    }
+  }
+}
+const halo=sprite(0x1574f0,3.8,.16);halo.position.z=-.6;processor.add(halo);
+// Subtle colored corona behind the core, without secondary glowing beads.
+const plasma=sprite(0x28bfff,1.06,.12);plasma.position.set(0,0,-.21);processor.add(plasma);
+// Four broad, asymmetric transparent membranes; spatial curvature and depth separation.
+const membraneVS=`uniform float uTime,uAudio,uSeed,uBurst,uBreath;varying vec2 vUv;varying float vLight;varying float vDepth;void main(){vUv=uv;float a=uv.x*6.28318530718;float w=uv.y*2.-1.;float th=a+uSeed*.65+sin(a*2.0+uTime*.13+uSeed)*.16;float lift=sin(a*1.35+uSeed*2.0+uTime*.19)*.68+sin(a*2.8-uTime*.12+uSeed)*.17;float swell=sin(a*3.1+uTime*.27+uSeed)*.14+sin(a*5.2-uTime*.21+uSeed)*.075;float ripple=sin(a*8.-uTime*(1.4+uAudio*2.)+uSeed*3.)*(uBurst*.12+uAudio*.24);float breathe=sin(uTime*.86+uSeed*.32)*(.105+uAudio*.085);float wave=sin(a*2.4-uTime*1.15+uSeed)*(.045+uAudio*.085);float r=2.15+swell+ripple+breathe+wave+w*(.23+.06*sin(a*3.+uSeed));vec3 p=vec3(r*cos(th),lift+w*.40*cos(a*1.7+uSeed),r*sin(th)*.78);p.y+=.10*sin(uTime*.86+uSeed*.32)+.055*sin(a*3.1-uTime*1.12+uSeed);p.z+=.28*sin(a*1.8+uSeed+uTime*.11)+w*.24*sin(a*2.1+uSeed);p.xyz*=1.+uBreath*.045;vLight=.5+.5*sin(a*3.8-uTime*(.43+uAudio)+uSeed*2.);vDepth=p.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
+const membraneFS=`uniform float uAudio,uSeed;varying vec2 vUv;varying float vLight;varying float vDepth;void main(){float w=abs(vUv.y*2.-1.);float envelope=pow(max(0.,1.-w),.62);float threads=pow(max(0.,cos(vUv.y*95.+sin(vUv.x*17.+uSeed)*2.)),25.);float flow=.5+.5*sin(vUv.x*43.+vUv.y*9.+uSeed);float edge=pow(w,13.);float alpha=(.028+threads*.17+edge*.15+flow*.035)*envelope*(.8+uAudio*.7);vec3 blue=vec3(.025,.43,.9),purple=vec3(.37,.19,.85);vec3 col=mix(blue,purple,clamp(.45+.42*sin(vUv.x*7.+uSeed*2.),0.,1.));col=mix(col,vec3(.44,.94,1.),vLight*.28+threads*.34);gl_FragColor=vec4(col,alpha);}`;
+const membranes=[];for(let i=0;i<4;i++){const geo=new THREE.PlaneGeometry(1,1,220,22);const mat=new THREE.ShaderMaterial({vertexShader:membraneVS,fragmentShader:membraneFS,uniforms:{uTime:{value:0},uAudio:{value:0},uBurst:{value:0},uBreath:{value:0},uSeed:{value:i*1.81+.4}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});const mesh=new THREE.Mesh(geo,mat);mesh.rotation.set(i*.23,i*.41,i*.3);root.add(mesh);membranes.push({mesh,mat})}
+// Delicate flowing threads in coherent ribbons, not randomly tangled orbit lines.
+const fibers=[];for(let i=0;i<48;i++){const n=85;const geo=new THREE.BufferGeometry();const pos=new Float32Array(n*3);geo.setAttribute('position',new THREE.BufferAttribute(pos,3));const mat=new THREE.LineBasicMaterial({color:i%6===0?0x936bff:0x36bfff,transparent:true,opacity:rand(.09,.24),depthWrite:false,blending:THREE.AdditiveBlending});const line=new THREE.Line(geo,mat);root.add(line);fibers.push({pos,geo,mat,n,seed:rand(0,7),phase:rand(0,6.28),band:i%4,base:mat.opacity})}
+// Living synaptic constellation: fixed topology, gently drifting nodes and elastic curved links.
+// The V19 magma core and breathing membranes remain untouched.
+const nodes=[],links=[];
+for(let i=0;i<37;i++){
+  const theta=rand(0,6.28),phi=rand(-1.1,1.1),r=rand(1.7,2.85);
+  const home=new THREE.Vector3(Math.cos(theta)*Math.cos(phi)*r,Math.sin(phi)*r*.9,Math.sin(theta)*Math.cos(phi)*r*.7);
+  const p=home.clone(),s=sprite(i%4===0?0xffba70:0xff8a35,rand(.085,.17),rand(.35,.8));
+  s.position.copy(p);root.add(s);
+  nodes.push({home,p,s,phase:rand(0,6.28),speed:rand(.6,1.7),drift:rand(.045,.105),axis:rand(0,6.28)});
+}
+for(let i=0;i<nodes.length;i++){
+  const nearest=[];
+  for(let j=0;j<nodes.length;j++)if(i!==j){const d=nodes[i].home.distanceTo(nodes[j].home);if(d<1.6)nearest.push({j,d})}
+  nearest.sort((a,b)=>a.d-b.d);
+  for(const q of nearest.slice(0,2)){
+    if(q.j<=i)continue;
+    const count=27,positions=new Float32Array(count*3),geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    const mat=new THREE.LineBasicMaterial({color:0xe9a46c,transparent:true,opacity:.08,depthWrite:false,blending:THREE.AdditiveBlending});
+    const line=new THREE.Line(geo,mat);line.frustumCulled=false;root.add(line);
+    links.push({i,j:q.j,geo,positions,mat,count,phase:rand(0,6.28),base:rand(.055,.15)});
+  }
+}
+const linkMiddle=new THREE.Vector3(),linkA=new THREE.Vector3(),linkB=new THREE.Vector3();
+const starsN=480,starPos=new Float32Array(starsN*3);for(let i=0;i<starsN;i++){starPos[i*3]=rand(-7,7);starPos[i*3+1]=rand(-5,5);starPos[i*3+2]=rand(-6,-2)}const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0x397aa3,size:.013,transparent:true,opacity:.36,depthWrite:false})));
+const meter=document.getElementById('meter'),bars=Array.from({length:20},()=>{const el=document.createElement('i');meter.appendChild(el);return el});
+let smooth=0,previous=0,burst=0,last=performance.now(),low=0,mid=0,high=0,prevLow=0,prevMid=0,prevHigh=0;let pulse=0,flash=0,coreBreath=0,coreAccent=0;const clock=new THREE.Clock();
+function animate(now){requestAnimationFrame(animate);const t=clock.getElapsedTime(),dt=Math.min(.07,(now-last)/1000);last=now;const input=clamp(Number(window.jarvisAudioLevel)||0,0,1);smooth+=(input-smooth)*(1-Math.exp(-dt*(input>smooth?10:4)));const onset=Math.max(0,input-previous);previous=input;burst=Math.max(burst*Math.exp(-dt*2.8),Math.min(1,onset*2.8));const activity=clamp(smooth*.85+burst*.55,0,1);
+const bands=window.jarvisAudioBands||{};
+const targetLow=clamp(Number(bands.bassi)||0,0,1),targetMid=clamp(Number(bands.medi)||0,0,1),targetHigh=clamp(Number(bands.alti)||0,0,1);
+const blend=(v,target)=>v+(target-v)*(1-Math.exp(-dt*(target>v?11:4.5)));
+low=blend(low,targetLow);mid=blend(mid,targetMid);high=blend(high,targetHigh);
+const lowAttack=Math.max(0,low-prevLow),midAttack=Math.max(0,mid-prevMid),highAttack=Math.max(0,high-prevHigh);
+prevLow=low;prevMid=mid;prevHigh=high;
+// Visual gain only: the original FFT percentages stay unchanged.
+const visualLow=clamp(Math.pow(low,0.68)*1.12,0,1);
+const visualMid=clamp(Math.pow(mid,0.57)*1.35,0,1);
+const visualHigh=clamp(Math.pow(high,0.43)*1.75,0,1);
+const audioMotion=clamp(Math.pow(smooth,0.9)*0.20,0,0.20);
+pulse=blend(pulse,visualLow);
+flash=Math.max(flash*Math.exp(-dt*7),clamp(highAttack*8+visualHigh*.12,0,.8));
+processor.rotation.z=Math.sin(t*.09)*.04;processor.rotation.x=Math.sin(t*.12)*.08;processor.rotation.y=Math.sin(t*.07)*.09;
+const beat=visualLow*(.5+.5*Math.sin(t*(5+visualLow*3)));
+// Animate the plasma pattern itself, not just its overall color.
+coreUniforms.uTime.value=t;
+coreUniforms.uLow.value=visualLow;
+coreUniforms.uMid.value=visualMid;
+coreUniforms.uHigh.value=visualHigh;
+heart.material.opacity=clamp(.11+visualLow*.12+beat*.04,.07,.29);
+heart.material.color.setHSL(.74+.08*Math.sin(t*.31),.95,.52);
+heart.scale.setScalar(1.23+visualLow*.34+beat*.11);
+plasma.material.opacity=clamp(.06+visualLow*.10,.04,.22);
+plasma.material.color.setHSL(.52+.06*Math.sin(t*.45),.98,.55);
+plasma.scale.setScalar(1.06+visualLow*.30);
+halo.material.opacity=clamp(.08+visualLow*.20+beat*.08,.05,.52);
+halo.scale.setScalar(3.8*(1+visualLow*.13));
+// V24.2: respiro del nucleo, smorzato e con attacco/rilascio morbidi.
+// Two distinct responses: a soft underlying breath and a fast, bounded speech envelope.
+const coreTarget=visualLow*.11;
+coreBreath+=(coreTarget-coreBreath)*(1-Math.exp(-dt*(coreTarget>coreBreath?7.5:2.4)));
+// Use the incoming bass envelope rather than a periodic sine wave: consonants and pauses remain visible.
+const fastVoice=clamp(Math.pow(targetLow,.68)*1.12,0,1);
+const accentTarget=fastVoice*.042;
+coreAccent+=(accentTarget-coreAccent)*(1-Math.exp(-dt*(accentTarget>coreAccent?32:12)));
+processor.scale.setScalar(1+coreBreath+coreAccent+.012*Math.sin(t*1.35));
+for(const r of rings){r.line.rotation.z=t*r.speed;r.mat.opacity=clamp(r.base*(.68+visualLow*1.25+beat*.25)+Math.sin(t*.6+r.phase)*.055,.06,.94)}
+ updateEnergized(t,dt,visualLow);
+for(const m of membranes){m.mat.uniforms.uTime.value=t;m.mat.uniforms.uAudio.value=visualMid*.42;m.mat.uniforms.uBurst.value=Math.max(visualMid*.32,midAttack*2,burst*.10);m.mat.uniforms.uBreath.value=Math.sin(t*.86)*(.65+visualMid*.8);}
+for(const f of fibers){const a=f.geo.attributes.position;for(let k=0;k<f.n;k++){const u=k/(f.n-1),angle=u*Math.PI*2+f.seed*.16+f.band*.39;const r=2.05+.095*Math.sin(t*.86+f.seed*.12)+.24*Math.sin(angle*2.7+f.seed+t*.22)+.12*Math.sin(angle*5.2-t*.18+f.seed)+0;const y=.67*Math.sin(angle*1.35+f.seed*.55+t*.12)+.045*Math.sin(t*.86+f.seed*.12)+(f.band-1.5)*.12+.10*Math.sin(angle*3.4+f.seed);const idx=k*3;f.pos[idx]=r*Math.cos(angle);f.pos[idx+1]=y;f.pos[idx+2]=r*Math.sin(angle)*.76+.18*Math.cos(angle*2+f.seed)}a.needsUpdate=true;f.mat.opacity=clamp(f.base*.55*(.7+.3*Math.sin(t*.4+f.phase)),.03,.75)}
+// V24.9: distributed synaptic motion. Each node responds with its own phase
+// and a delayed voice envelope; its links follow the actual moving endpoints.
+const networkVoice=clamp(visualMid*.55+visualHigh*.45+smooth*.35,0,1);
+for(let ni=0;ni<nodes.length;ni++){
+  const n=nodes[ni],ph=n.phase;
+  const wave=.5+.5*Math.sin(t*2.5-ni*.72+ph*.32);
+  const voiceTarget=networkVoice*(.28+.72*wave);
+  n.voice=(n.voice||0)+(voiceTarget-(n.voice||0))*(1-Math.exp(-dt*(voiceTarget>(n.voice||0)?(5.5+ni%4*1.3):2.1)));
+  const d=n.drift*(1+networkVoice*.35);
+  const vx=Math.sin(ph*1.7+ni*.63),vy=Math.cos(ph*1.2+ni*.47),vz=Math.sin(ph*.9+ni*.81);
+  const a=n.voice*.32;
+  n.p.set(n.home.x+d*Math.sin(t*.31+ph)+a*vx,
+          n.home.y+d*.72*Math.cos(t*.39+ph*1.7)+a*.78*vy,
+          n.home.z+d*.80*Math.sin(t*.26+ph*.8)+a*.7*vz);
+  n.s.position.copy(n.p);
+  n.s.material.opacity=clamp(.24+visualHigh*.85+flash*.2+.20*Math.sin(t*(n.speed+visualHigh*6)+ph),.10,1);
+  n.s.scale.setScalar(.09+visualHigh*.22+flash*.08+.023*Math.sin(t*n.speed+ph));
+}
+for(const l of links){
+  linkA.copy(nodes[l.i].p);linkB.copy(nodes[l.j].p);
+  linkMiddle.copy(linkA).add(linkB).multiplyScalar(.5);
+  linkMiddle.multiplyScalar(.92);
+  const bow=.035*Math.sin(t*.55+l.phase)+visualHigh*.075*Math.sin(t*1.7+l.phase);
+  linkMiddle.y+=bow;
+  for(let k=0;k<l.count;k++){
+    const u=k/(l.count-1),v=1-u,idx=k*3;
+    l.positions[idx]=v*v*linkA.x+2*v*u*linkMiddle.x+u*u*linkB.x;
+    l.positions[idx+1]=v*v*linkA.y+2*v*u*linkMiddle.y+u*u*linkB.y;
+    l.positions[idx+2]=v*v*linkA.z+2*v*u*linkMiddle.z+u*u*linkB.z;
+  }
+  l.geo.attributes.position.needsUpdate=true;
+  l.mat.opacity=clamp(l.base*(.45+visualHigh*3.4+flash*.8)*(.6+.4*Math.sin(t*(1.4+visualHigh*4)+l.phase)),.015,.8);
+}
+root.rotation.y=Math.sin(t*.065)*.08;root.rotation.x=Math.cos(t*.09)*.045;
+for(let i=0;i<bars.length;i++)bars[i].style.height=(3+Math.min(1,.08+activity*.88+Math.abs(Math.sin(t*(3+i*.06)+i*.76))*.12)*20)+'px';document.getElementById('level').textContent=Math.round(input*100)+'%';document.getElementById('low').textContent=Math.round(low*100)+'%';document.getElementById('mid').textContent=Math.round(mid*100)+'%';document.getElementById('high').textContent=Math.round(high*100)+'%';document.getElementById('state').textContent=activity>.13?'IN ASCOLTO':'LATENTE';document.getElementById('footer').textContent=activity>.13?'VOCE: GRAVI → NUCLEO · MEDI → MEMBRANE · ACUTI → SINAPSI':'SISTEMA NEURALE — ATTIVITÀ DINAMICA';renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<700?14.0:10.4;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+}catch(err){document.getElementById('footer').textContent='ERRORE GRAFICO: '+err.message;console.error(err)}
+</script><script>
+// Mobile audio: local browser FFT, no upload of microphone data.
+(() => {
+  const button=document.getElementById('micControl');
+  const status=document.getElementById('micStatus');
+  let stream=null,ctx=null,source=null,analyser=null,raf=0,bytes=null,spectrum=null;
+  let b=0,m=0,h=0,level=0;
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  function update(){
+    if(!analyser)return;
+    analyser.getByteTimeDomainData(bytes);
+    let power=0;
+    for(let i=0;i<bytes.length;i++){const x=(bytes[i]-128)/128;power+=x*x;}
+    const rms=Math.sqrt(power/bytes.length);
+    level=level*.3+clamp(rms*16)*.7;
+    analyser.getFloatFrequencyData(spectrum);
+    const hz=ctx.sampleRate/analyser.fftSize;
+    const band=(lo,hi)=>{
+      let sum=0,n=0;
+      for(let i=Math.max(1,Math.ceil(lo/hz));i<Math.min(spectrum.length,Math.floor(hi/hz));i++){
+        const db=spectrum[i];if(!Number.isFinite(db))continue;
+        const amp=Math.pow(10,db/20);
+        sum+=amp*amp;n++;
+      }
+      return n?clamp(Math.sqrt(sum/n)*19):0;
+    };
+    b=b*.5+band(80,300)*.5;
+    m=m*.5+band(300,2000)*.5;
+    h=h*.5+band(2000,6000)*.5;
+    window.jarvisAudioLevel=level;
+    window.jarvisAudioBands={bassi:b,medi:m,alti:h};
+    raf=requestAnimationFrame(update);
+  }
+  async function stop(){
+    cancelAnimationFrame(raf);
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(source)source.disconnect();
+    if(analyser)analyser.disconnect();
+    if(ctx)await ctx.close().catch(()=>{});
+    stream=null;source=null;analyser=null;ctx=null;
+    window.jarvisAudioLevel=0;
+    window.jarvisAudioBands={bassi:0,medi:0,alti:0};
+    button.textContent='🎙 ATTIVA ASCOLTO';status.textContent='Microfono disattivato';
+  }
+  button.addEventListener('click',async()=>{
+    if(stream){await stop();return;}
+    if(!navigator.mediaDevices?.getUserMedia){status.textContent='Serve una pagina HTTPS e un browser compatibile';return;}
+    button.disabled=true;status.textContent='Richiesta autorizzazione al microfono…';
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      await ctx.resume();
+      source=ctx.createMediaStreamSource(stream);
+      analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.55;
+      source.connect(analyser);
+      bytes=new Uint8Array(analyser.fftSize);
+      spectrum=new Float32Array(analyser.frequencyBinCount);
+      button.textContent='■ FERMA ASCOLTO';status.textContent='Microfono attivo · analisi locale';
+      update();
+      stream.getAudioTracks()[0].addEventListener('ended',()=>{if(stream)stop();},{once:true});
+    }catch(err){await stop();status.textContent='Microfono non disponibile: '+(err?.name||'errore');}
+    finally{button.disabled=false;}
+  });
+  addEventListener('pagehide',()=>{if(stream)stop();});
+})();
+</script></body></html>

@@ -1,0 +1,9 @@
+{
+  "name": "JARVIS Mobile",
+  "short_name": "JARVIS",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#020913",
+  "theme_color": "#020913",
+  "description": "JARVIS Mobile V1 — visualizzazione e ascolto locale"
+}
